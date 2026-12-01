@@ -33,6 +33,8 @@ interface DashboardData {
   classes: ClassStat[];
 }
 
+const USER_STORAGE_KEY = "dadream_advent_2026_profile";
+
 function getTodayKST(): string {
   const now = new Date();
   const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
@@ -56,6 +58,7 @@ export default function AdventApp() {
   const [pin, setPin] = useState("");
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [hasSavedProfile, setHasSavedProfile] = useState(false);
 
   const [adminPassword, setAdminPassword] = useState<string>("");
   const [isAdmin, setIsAdmin] = useState(false);
@@ -68,6 +71,25 @@ export default function AdventApp() {
 
   useEffect(() => {
     setSelectedDate(getTodayKST());
+
+    try {
+      const saved = window.localStorage.getItem(USER_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.className && CLASS_LIST.some((c) => c === parsed.className)) {
+          setClassName(parsed.className as ClassName);
+        }
+        if (typeof parsed.nickname === "string") {
+          setNickname(parsed.nickname);
+        }
+        if (typeof parsed.pin === "string" && /^\d{4}$/.test(parsed.pin)) {
+          setPin(parsed.pin);
+        }
+        setHasSavedProfile(true);
+      }
+    } catch (e) {
+      console.error(e);
+    }
   }, []);
 
   const currentIdx = DEVOTIONS.findIndex((d) => d.date === selectedDate);
@@ -111,6 +133,18 @@ export default function AdventApp() {
     }
   }, [activeTab, fetchDashboard]);
 
+  const handleClearProfile = () => {
+    try {
+      window.localStorage.removeItem(USER_STORAGE_KEY);
+    } catch (e) {
+      console.error(e);
+    }
+    setClassName(CLASS_LIST[0]);
+    setNickname("");
+    setPin("");
+    setHasSavedProfile(false);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nickname.trim() || !/^\d{4}$/.test(pin) || !content.trim()) {
@@ -135,6 +169,19 @@ export default function AdventApp() {
       if (!res.ok) {
         alert(data.error || "등록에 실패했습니다.");
       } else {
+        try {
+          window.localStorage.setItem(
+            USER_STORAGE_KEY,
+            JSON.stringify({
+              className,
+              nickname: nickname.trim(),
+              pin,
+            })
+          );
+          setHasSavedProfile(true);
+        } catch (e) {
+          console.error(e);
+        }
         setContent("");
         fetchComments();
       }
@@ -146,7 +193,10 @@ export default function AdventApp() {
   };
 
   const handleDeleteByOwner = async (id: number) => {
-    const inputPin = window.prompt("작성 시 입력한 비밀번호 4자리를 입력하세요.");
+    const inputPin = window.prompt(
+      "작성 시 입력한 비밀번호 4자리를 입력하세요.",
+      pin
+    );
     if (!inputPin) return;
 
     const res = await fetch("/api/comments", {
@@ -328,7 +378,19 @@ export default function AdventApp() {
             </article>
 
             <section className="bg-white rounded-2xl p-5 shadow-sm border border-stone-200">
-              <h3 className="text-base font-bold text-stone-900 mb-3">나의 묵상 나누기</h3>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-base font-bold text-stone-900">나의 묵상 나누기</h3>
+                {hasSavedProfile && (
+                  <button
+                    type="button"
+                    onClick={handleClearProfile}
+                    className="text-xs text-stone-500 underline hover:text-stone-800"
+                  >
+                    내 정보 초기화
+                  </button>
+                )}
+              </div>
+
               <form onSubmit={handleSubmit} className="space-y-3">
                 <div className="grid grid-cols-3 gap-2">
                   <div>
@@ -371,6 +433,10 @@ export default function AdventApp() {
                     />
                   </div>
                 </div>
+
+                <p className="text-[11px] text-stone-400">
+                  * 한 번 등록한 반·가명·비밀번호는 이 휴대폰에 자동 저장됩니다.
+                </p>
 
                 <div>
                   <textarea
