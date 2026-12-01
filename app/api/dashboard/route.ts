@@ -1,11 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSql } from "@/lib/db";
 import { CLASS_LIST, DEVOTIONS } from "@/lib/devotions";
 
-export const dynamic = "force-dynamic";
-
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    void req.nextUrl.searchParams;
     const sql = getSql();
 
     const rows = await sql`
