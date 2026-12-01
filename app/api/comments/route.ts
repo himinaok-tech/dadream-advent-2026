@@ -66,6 +66,41 @@ export async function POST(req: NextRequest) {
   }
 }
 
+export async function PUT(req: NextRequest) {
+  try {
+    const { id, pin, content } = await req.json();
+
+    if (!id || !/^\d{4}$/.test(pin || "") || !content?.trim()) {
+      return NextResponse.json(
+        { error: "숫자 4자리 비밀번호와 수정할 내용을 입력해주세요." },
+        { status: 400 }
+      );
+    }
+
+    const sql = getSql();
+    const passwordHash = hashPin(pin);
+
+    const updated = await sql`
+      UPDATE devotion_comments
+      SET content = ${content.trim().slice(0, 1000)}
+      WHERE id = ${Number(id)} AND password_hash = ${passwordHash}
+      RETURNING id
+    `;
+
+    if (updated.length === 0) {
+      return NextResponse.json(
+        { error: "비밀번호가 일치하지 않습니다." },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: "수정에 실패했습니다." }, { status: 500 });
+  }
+}
+
 export async function PATCH(req: NextRequest) {
   try {
     const adminPass = req.headers.get("x-admin-password");

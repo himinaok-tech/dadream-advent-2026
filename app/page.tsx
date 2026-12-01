@@ -60,6 +60,11 @@ export default function AdventApp() {
   const [submitting, setSubmitting] = useState(false);
   const [hasSavedProfile, setHasSavedProfile] = useState(false);
 
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editContent, setEditContent] = useState("");
+  const [editPin, setEditPin] = useState("");
+  const [updating, setUpdating] = useState(false);
+
   const [adminPassword, setAdminPassword] = useState<string>("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
@@ -97,6 +102,7 @@ export default function AdventApp() {
 
   const fetchComments = useCallback(async () => {
     setLoadingComments(true);
+    setEditingId(null);
     try {
       const res = await fetch(`/api/comments?date=${selectedDate}`, {
         headers: isAdmin ? { "x-admin-password": adminPassword } : {},
@@ -192,17 +198,79 @@ export default function AdventApp() {
     }
   };
 
-  const handleDeleteByOwner = async (id: number) => {
+  const startEditing = (item: CommentItem) => {
+    setEditingId(item.id);
+    setEditContent(item.content);
+    if (
+      className === item.class_name &&
+      nickname.trim() === item.nickname &&
+      /^\d{4}$/.test(pin)
+    ) {
+      setEditPin(pin);
+    } else {
+      setEditPin("");
+    }
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditContent("");
+    setEditPin("");
+  };
+
+  const handleUpdateComment = async (id: number) => {
+    if (!/^\d{4}$/.test(editPin)) {
+      alert("작성 시 입력한 숫자 4자리 비밀번호를 입력해주세요.");
+      return;
+    }
+    if (!editContent.trim()) {
+      alert("수정할 내용을 입력해주세요.");
+      return;
+    }
+
+    setUpdating(true);
+    try {
+      const res = await fetch("/api/comments", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          pin: editPin,
+          content: editContent,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "수정에 실패했습니다.");
+      } else {
+        cancelEditing();
+        fetchComments();
+      }
+    } catch {
+      alert("네트워크 오류가 발생했습니다.");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handleDeleteByOwner = async (item: CommentItem) => {
+    const defaultPin =
+      className === item.class_name &&
+      nickname.trim() === item.nickname &&
+      /^\d{4}$/.test(pin)
+        ? pin
+        : "";
+
     const inputPin = window.prompt(
       "작성 시 입력한 비밀번호 4자리를 입력하세요.",
-      pin
+      defaultPin
     );
     if (!inputPin) return;
 
     const res = await fetch("/api/comments", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, pin: inputPin }),
+      body: JSON.stringify({ id: item.id, pin: inputPin }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -473,53 +541,109 @@ export default function AdventApp() {
                   아직 등록된 묵상이 없습니다. 첫 번째로 나눔을 남겨보세요!
                 </div>
               ) : (
-                comments.map((item) => (
-                  <div
-                    key={item.id}
-                    className={`rounded-2xl p-4 border shadow-sm ${
-                      item.is_hidden
-                        ? "bg-stone-200 border-stone-300 opacity-75"
-                        : "bg-white border-stone-200"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded">
-                          {item.class_name}
-                        </span>
-                        <span className="text-sm font-bold text-stone-900">
-                          {item.nickname}
-                        </span>
-                        {item.is_hidden && (
-                          <span className="text-xs font-bold text-red-600">
-                            [가려진 글]
+                comments.map((item) => {
+                  const isEditingThis = editingId === item.id;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`rounded-2xl p-4 border shadow-sm ${
+                        item.is_hidden
+                          ? "bg-stone-200 border-stone-300 opacity-75"
+                          : "bg-white border-stone-200"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded">
+                            {item.class_name}
                           </span>
-                        )}
-                      </div>
+                          <span className="text-sm font-bold text-stone-900">
+                            {item.nickname}
+                          </span>
+                          {item.is_hidden && (
+                            <span className="text-xs font-bold text-red-600">
+                              [가려진 글]
+                            </span>
+                          )}
+                        </div>
 
-                      <div className="flex items-center gap-2">
-                        {isAdmin && (
+                        <div className="flex items-center gap-2.5">
+                          {isAdmin && (
+                            <button
+                              onClick={() => handleToggleHide(item.id, !item.is_hidden)}
+                              className="text-xs px-2 py-1 rounded bg-amber-100 text-amber-900 font-medium"
+                            >
+                              {item.is_hidden ? "가리기 해제" : "가리기"}
+                            </button>
+                          )}
+                          {!isEditingThis && (
+                            <button
+                              onClick={() => startEditing(item)}
+                              className="text-xs text-stone-500 hover:text-emerald-800"
+                            >
+                              수정
+                            </button>
+                          )}
                           <button
-                            onClick={() => handleToggleHide(item.id, !item.is_hidden)}
-                            className="text-xs px-2 py-1 rounded bg-amber-100 text-amber-900 font-medium"
+                            onClick={() => handleDeleteByOwner(item)}
+                            className="text-xs text-stone-400 hover:text-red-600"
                           >
-                            {item.is_hidden ? "가리기 해제" : "가리기"}
+                            삭제
                           </button>
-                        )}
-                        <button
-                          onClick={() => handleDeleteByOwner(item.id)}
-                          className="text-xs text-stone-400 hover:text-red-600"
-                        >
-                          삭제
-                        </button>
+                        </div>
                       </div>
-                    </div>
 
-                    <p className="text-sm text-stone-800 whitespace-pre-wrap leading-relaxed">
-                      {item.content}
-                    </p>
-                  </div>
-                ))
+                      {isEditingThis ? (
+                        <div className="space-y-2.5 pt-1">
+                          <textarea
+                            rows={3}
+                            maxLength={1000}
+                            value={editContent}
+                            onChange={(e) => setEditContent(e.target.value)}
+                            className="w-full text-sm border border-emerald-600 rounded-lg p-2.5 leading-relaxed bg-emerald-50/30"
+                            autoFocus
+                          />
+                          <div className="flex items-center justify-between gap-2">
+                            <input
+                              type="password"
+                              inputMode="numeric"
+                              maxLength={4}
+                              placeholder="비밀번호 4자리"
+                              value={editPin}
+                              onChange={(e) =>
+                                setEditPin(e.target.value.replace(/\D/g, ""))
+                              }
+                              className="w-32 text-xs border border-stone-300 rounded-lg px-2.5 py-1.5 bg-white"
+                            />
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={cancelEditing}
+                                disabled={updating}
+                                className="px-3 py-1.5 text-xs font-medium rounded-lg bg-stone-100 text-stone-700"
+                              >
+                                취소
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateComment(item.id)}
+                                disabled={updating}
+                                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-800 text-white disabled:opacity-50"
+                              >
+                                {updating ? "저장 중..." : "저장"}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-stone-800 whitespace-pre-wrap leading-relaxed">
+                          {item.content}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })
               )}
             </section>
           </div>
