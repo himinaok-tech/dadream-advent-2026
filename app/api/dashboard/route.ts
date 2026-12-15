@@ -57,11 +57,42 @@ export async function GET() {
       };
     });
 
+    // 참여자별 누적 건수 순위 (시상용). 비밀번호 해시는 내보내지 않음
+    const byStudent = new Map<
+      string,
+      { className: string; nickname: string; comments: number; dates: Set<string> }
+    >();
+    for (const r of rows) {
+      const key = studentKey(r);
+      let s = byStudent.get(key);
+      if (!s) {
+        s = { className: r.class_name, nickname: r.nickname, comments: 0, dates: new Set() };
+        byStudent.set(key, s);
+      }
+      s.comments += 1;
+      s.dates.add(r.devotion_date);
+    }
+    const ranking = [...byStudent.values()]
+      .map((s) => ({
+        className: s.className,
+        nickname: s.nickname,
+        comments: s.comments,
+        days: s.dates.size,
+      }))
+      .sort(
+        (a, b) =>
+          b.comments - a.comments ||
+          b.days - a.days ||
+          a.className.localeCompare(b.className, "ko") ||
+          a.nickname.localeCompare(b.nickname, "ko")
+      );
+
     return NextResponse.json(
       {
         overallParticipants: allUniqueStudents.size,
         overallComments: rows.length,
         overallDaily,
+        ranking,
         classes: classSummary,
       },
       { headers: { "Cache-Control": "no-store" } }

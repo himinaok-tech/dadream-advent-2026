@@ -28,10 +28,18 @@ interface ClassStat {
   daily: DailyStat[];
 }
 
+interface RankingItem {
+  className: string;
+  nickname: string;
+  comments: number;
+  days: number;
+}
+
 interface DashboardData {
   overallParticipants: number;
   overallComments: number;
   overallDaily: DailyStat[];
+  ranking?: RankingItem[];
   classes: ClassStat[];
 }
 
@@ -682,6 +690,54 @@ export default function AdventApp() {
                     })}
                   </div>
                 </div>
+
+                {dashboard.ranking && (
+                  <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm">
+                    <h3 className="text-base font-bold text-stone-900 mb-1">
+                      참여자별 누적 묵상 건수
+                    </h3>
+                    <p className="text-xs text-stone-500 mb-3">
+                      많이 나눈 순 · 같은 건수면 참여 일수가 많은 순
+                    </p>
+                    {dashboard.ranking.length === 0 ? (
+                      <p className="text-center text-sm text-stone-400 py-4">
+                        아직 참여자가 없습니다.
+                      </p>
+                    ) : (
+                      <ol className="divide-y divide-stone-100">
+                        {dashboard.ranking.map((p, i, list) => {
+                          // 건수가 같으면 같은 등수 (1, 1, 3 ...)
+                          const rank =
+                            list.findIndex((q) => q.comments === p.comments) + 1;
+                          const medal =
+                            rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : null;
+                          return (
+                            <li
+                              key={`${p.className}-${p.nickname}-${i}`}
+                              className="py-2.5 flex items-center gap-3 text-sm"
+                            >
+                              <span className="w-7 text-center font-bold text-stone-500 shrink-0">
+                                {medal ?? rank}
+                              </span>
+                              <span className="text-xs font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded shrink-0">
+                                {p.className}
+                              </span>
+                              <span className="flex-1 min-w-0 truncate font-semibold text-stone-900">
+                                {p.nickname}
+                              </span>
+                              <span className="text-xs text-stone-400 shrink-0">
+                                {p.days}일
+                              </span>
+                              <span className="w-12 text-right font-bold text-emerald-900 shrink-0">
+                                {p.comments}건
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
+                  </div>
+                )}
 
                 {dashboard.overallDaily && (
                   <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm">
