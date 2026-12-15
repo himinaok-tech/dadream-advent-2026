@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { CLASS_LIST, DEVOTIONS, ClassName } from "@/lib/devotions";
+import InstallAppButton from "./InstallAppButton";
 
 interface CommentItem {
   id: number;
@@ -72,11 +73,6 @@ export default function AdventApp() {
   const [editPin, setEditPin] = useState("");
   const [updating, setUpdating] = useState(false);
 
-  const [adminPassword, setAdminPassword] = useState<string>("");
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [showAdminModal, setShowAdminModal] = useState(false);
-  const [adminInput, setAdminInput] = useState("");
-
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [loadingDash, setLoadingDash] = useState(false);
 
@@ -120,7 +116,6 @@ export default function AdventApp() {
     try {
       const res = await fetch(`/api/comments?date=${encodeURIComponent(date)}`, {
         cache: "no-store",
-        headers: isAdmin ? { "x-admin-password": adminPassword } : {},
       });
       const data = await res.json();
       // 그 사이 날짜가 바뀌어 새 요청이 나갔다면 이 응답은 버림
@@ -139,7 +134,7 @@ export default function AdventApp() {
     } finally {
       if (seq === commentsRequestSeq.current) setLoadingComments(false);
     }
-  }, [selectedDate, isAdmin, adminPassword]);
+  }, [selectedDate]);
 
   useEffect(() => {
     if (!dateReady) return;
@@ -309,39 +304,6 @@ export default function AdventApp() {
     }
   };
 
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await fetch("/api/admin/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: adminInput }),
-    });
-    if (res.ok) {
-      setAdminPassword(adminInput);
-      setIsAdmin(true);
-      setShowAdminModal(false);
-      setAdminInput("");
-    } else {
-      alert("관리자 비밀번호가 일치하지 않습니다.");
-    }
-  };
-
-  const handleToggleHide = async (id: number, nextHidden: boolean) => {
-    const res = await fetch("/api/comments", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "x-admin-password": adminPassword,
-      },
-      body: JSON.stringify({ id, isHidden: nextHidden }),
-    });
-    if (res.ok) {
-      fetchComments();
-    } else {
-      alert("처리에 실패했습니다.");
-    }
-  };
-
   const maxParticipants = Math.max(
     1,
     ...(dashboard?.classes.map((c) => c.totalParticipants) || [1])
@@ -355,24 +317,7 @@ export default function AdventApp() {
             <p className="text-xs text-emerald-200">온천제일교회 다드림청소년부</p>
             <h1 className="text-lg font-bold tracking-tight">2026 대림절 묵상집</h1>
           </div>
-          {isAdmin ? (
-            <button
-              onClick={() => {
-                setIsAdmin(false);
-                setAdminPassword("");
-              }}
-              className="text-xs bg-amber-500 text-stone-950 font-semibold px-3 py-1.5 rounded-full"
-            >
-              관리자 모드 해제
-            </button>
-          ) : (
-            <button
-              onClick={() => setShowAdminModal(true)}
-              className="text-xs bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-3 py-1.5 rounded-full border border-emerald-700"
-            >
-              선생님 관리
-            </button>
-          )}
+          <InstallAppButton />
         </div>
       </header>
 
@@ -605,14 +550,6 @@ export default function AdventApp() {
                         </div>
 
                         <div className="flex items-center gap-2.5">
-                          {isAdmin && (
-                            <button
-                              onClick={() => handleToggleHide(item.id, !item.is_hidden)}
-                              className="text-xs px-2 py-1 rounded bg-amber-100 text-amber-900 font-medium"
-                            >
-                              {item.is_hidden ? "가리기 해제" : "가리기"}
-                            </button>
-                          )}
                           {!isEditingThis && (
                             <button
                               onClick={() => startEditing(item)}
@@ -784,41 +721,6 @@ export default function AdventApp() {
         )}
       </main>
 
-      {showAdminModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl p-5 max-w-xs w-full shadow-lg">
-            <h3 className="text-base font-bold text-stone-900 mb-2">선생님 관리자 인증</h3>
-            <p className="text-xs text-stone-500 mb-3">
-              부적절한 댓글 가리기 관리를 위해 비밀번호를 입력하세요.
-            </p>
-            <form onSubmit={handleAdminLogin} className="space-y-3">
-              <input
-                type="password"
-                placeholder="관리자 비밀번호"
-                value={adminInput}
-                onChange={(e) => setAdminInput(e.target.value)}
-                className="w-full text-sm border border-stone-300 rounded-lg px-3 py-2"
-                autoFocus
-              />
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAdminModal(false)}
-                  className="flex-1 py-2 text-xs font-semibold rounded-lg bg-stone-100 text-stone-700"
-                >
-                  취소
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2 text-xs font-semibold rounded-lg bg-emerald-800 text-white"
-                >
-                  확인
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
