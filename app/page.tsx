@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { CLASS_LIST, DEVOTIONS, ClassName } from "@/lib/devotions";
 
 interface CommentItem {
@@ -49,9 +49,15 @@ function getTodayKST(): string {
 export default function AdventApp() {
   const [activeTab, setActiveTab] = useState<"devotion" | "dashboard">("devotion");
   const [selectedDate, setSelectedDate] = useState<string>(DEVOTIONS[0].date);
+  // 오늘 날짜(KST)로 맞춘 뒤에만 댓글을 불러오도록 하는 플래그
+  const [dateReady, setDateReady] = useState(false);
 
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [loadingComments, setLoadingComments] = useState(false);
+  const [commentsError, setCommentsError] = useState(false);
+  // 가장 마지막 요청의 응답만 화면에 반영하기 위한 요청 번호
+  const commentsRequestSeq = useRef(0);
+  const dashboardRequestSeq = useRef(0);
 
   const [className, setClassName] = useState<ClassName>(CLASS_LIST[0]);
   const [nickname, setNickname] = useState("");
@@ -76,6 +82,7 @@ export default function AdventApp() {
 
   useEffect(() => {
     setSelectedDate(getTodayKST());
+    setDateReady(true);
 
     try {
       const saved = window.localStorage.getItem(USER_STORAGE_KEY);
@@ -101,35 +108,56 @@ export default function AdventApp() {
   const currentDevotion = DEVOTIONS[currentIdx >= 0 ? currentIdx : 0];
 
   const fetchComments = useCallback(async () => {
+    const seq = ++commentsRequestSeq.current;
+    const date = selectedDate;
+
     setLoadingComments(true);
+    setCommentsError(false);
     setEditingId(null);
+    // 다른 날짜의 글이 잠깐이라도 남아 보이지 않도록 먼저 비움
+    setComments([]);
+
     try {
-      const res = await fetch(`/api/comments?date=${selectedDate}`, {
+      const res = await fetch(`/api/comments?date=${encodeURIComponent(date)}`, {
+        cache: "no-store",
         headers: isAdmin ? { "x-admin-password": adminPassword } : {},
       });
       const data = await res.json();
-      if (data.comments) setComments(data.comments);
+      // 그 사이 날짜가 바뀌어 새 요청이 나갔다면 이 응답은 버림
+      if (seq !== commentsRequestSeq.current) return;
+
+      if (res.ok && Array.isArray(data.comments)) {
+        setComments(
+          (data.comments as CommentItem[]).filter((c) => c.devotion_date === date)
+        );
+      } else {
+        setCommentsError(true);
+      }
     } catch (e) {
       console.error(e);
+      if (seq === commentsRequestSeq.current) setCommentsError(true);
     } finally {
-      setLoadingComments(false);
+      if (seq === commentsRequestSeq.current) setLoadingComments(false);
     }
   }, [selectedDate, isAdmin, adminPassword]);
 
   useEffect(() => {
+    if (!dateReady) return;
     fetchComments();
-  }, [fetchComments]);
+  }, [dateReady, fetchComments]);
 
   const fetchDashboard = useCallback(async () => {
+    const seq = ++dashboardRequestSeq.current;
     setLoadingDash(true);
     try {
-      const res = await fetch("/api/dashboard");
+      const res = await fetch("/api/dashboard", { cache: "no-store" });
       const data = await res.json();
-      if (data.classes) setDashboard(data);
+      if (seq !== dashboardRequestSeq.current) return;
+      if (res.ok && data.classes) setDashboard(data);
     } catch (e) {
       console.error(e);
     } finally {
-      setLoadingDash(false);
+      if (seq === dashboardRequestSeq.current) setLoadingDash(false);
     }
   }, []);
 
@@ -534,8 +562,19 @@ export default function AdventApp() {
                 </h3>
               </div>
 
-              {loadingComments ? (
+              {loadingComments || !dateReady ? (
                 <p className="text-center text-sm text-stone-400 py-8">불러오는 중...</p>
+              ) : commentsError ? (
+                <div className="bg-white rounded-2xl p-6 text-center text-sm text-stone-500 border border-stone-200 space-y-3">
+                  <p>묵상 나눔을 불러오지 못했습니다.</p>
+                  <button
+                    type="button"
+                    onClick={() => fetchComments()}
+                    className="px-3 py-1.5 text-xs font-medium rounded-lg bg-stone-100 text-stone-700"
+                  >
+                    다시 불러오기
+                  </button>
+                </div>
               ) : comments.length === 0 ? (
                 <div className="bg-white rounded-2xl p-8 text-center text-sm text-stone-400 border border-stone-200">
                   아직 등록된 묵상이 없습니다. 첫 번째로 나눔을 남겨보세요!
@@ -669,9 +708,18 @@ export default function AdventApp() {
                 </div>
 
                 <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm">
-                  <h2 className="text-base font-bold text-stone-900 mb-1">
-                    반별 누적 참여 현황
-                  </h2>
+                  <div className="flex items-center justify-between mb-1">
+                    <h2 className="text-base font-bold text-stone-900">
+                      반별 누적 참여 현황
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => fetchDashboard()}
+                      className="text-xs px-2.5 py-1 rounded-lg bg-stone-100 text-stone-600 hover:text-stone-900"
+                    >
+                      새로고침
+                    </button>
+                  </div>
                   <p className="text-xs text-stone-500 mb-4">
                     반을 클릭하면 아래에서 일자별 참여 인원을 확인할 수 있습니다.
                   </p>

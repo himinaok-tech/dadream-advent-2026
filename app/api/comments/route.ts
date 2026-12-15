@@ -27,7 +27,10 @@ export async function GET(req: NextRequest) {
           ORDER BY created_at DESC
         `;
 
-    return NextResponse.json({ comments: rows });
+    return NextResponse.json(
+      { comments: rows },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "댓글을 불러오지 못했습니다." }, { status: 500 });
