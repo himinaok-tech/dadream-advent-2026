@@ -41,14 +41,27 @@ export async function GET() {
       };
     });
 
-    const allUniqueStudents = new Set(
-      rows.map((r) => `${r.class_name}::${r.nickname}::${r.password_hash}`)
-    );
+    const studentKey = (r: Record<string, unknown>) =>
+      `${r.class_name}::${r.nickname}::${r.password_hash}`;
+
+    const allUniqueStudents = new Set(rows.map(studentKey));
+
+    // 모든 반을 합친 일자별 참여 현황
+    const overallDaily = DEVOTIONS.map((d) => {
+      const dayRows = rows.filter((r) => r.devotion_date === d.date);
+      return {
+        date: d.date,
+        displayDate: d.displayDate,
+        participants: new Set(dayRows.map(studentKey)).size,
+        comments: dayRows.length,
+      };
+    });
 
     return NextResponse.json(
       {
         overallParticipants: allUniqueStudents.size,
         overallComments: rows.length,
+        overallDaily,
         classes: classSummary,
       },
       { headers: { "Cache-Control": "no-store" } }

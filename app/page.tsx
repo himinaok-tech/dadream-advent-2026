@@ -30,6 +30,7 @@ interface ClassStat {
 interface DashboardData {
   overallParticipants: number;
   overallComments: number;
+  overallDaily: DailyStat[];
   classes: ClassStat[];
 }
 
@@ -77,7 +78,6 @@ export default function AdventApp() {
   const [adminInput, setAdminInput] = useState("");
 
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
-  const [selectedDashClass, setSelectedDashClass] = useState<ClassName>(CLASS_LIST[0]);
   const [loadingDash, setLoadingDash] = useState(false);
 
   useEffect(() => {
@@ -342,9 +342,6 @@ export default function AdventApp() {
     }
   };
 
-  const selectedClassDetail = dashboard?.classes.find(
-    (c) => c.className === selectedDashClass
-  );
   const maxParticipants = Math.max(
     1,
     ...(dashboard?.classes.map((c) => c.totalParticipants) || [1])
@@ -720,26 +717,16 @@ export default function AdventApp() {
                       새로고침
                     </button>
                   </div>
-                  <p className="text-xs text-stone-500 mb-4">
-                    반을 클릭하면 아래에서 일자별 참여 인원을 확인할 수 있습니다.
-                  </p>
-
-                  <div className="space-y-3">
+                  <div className="space-y-3 mt-3">
                     {dashboard.classes.map((c) => {
                       const widthPercent = Math.round(
                         (c.totalParticipants / maxParticipants) * 100
                       );
-                      const isSelected = selectedDashClass === c.className;
 
                       return (
-                        <button
+                        <div
                           key={c.className}
-                          onClick={() => setSelectedDashClass(c.className)}
-                          className={`w-full text-left p-3 rounded-xl border transition-all ${
-                            isSelected
-                              ? "border-emerald-700 bg-emerald-50/60"
-                              : "border-stone-200 hover:bg-stone-50"
-                          }`}
+                          className="w-full p-3 rounded-xl border border-stone-200"
                         >
                           <div className="flex items-center justify-between text-sm mb-1.5">
                             <span className="font-bold text-stone-900">{c.className}</span>
@@ -753,19 +740,20 @@ export default function AdventApp() {
                               style={{ width: `${widthPercent}%` }}
                             />
                           </div>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
                 </div>
 
-                {selectedClassDetail && (
+                {dashboard.overallDaily && (
                   <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm">
-                    <h3 className="text-base font-bold text-stone-900 mb-3">
-                      {selectedClassDetail.className} 일자별 참여 현황
+                    <h3 className="text-base font-bold text-stone-900 mb-1">
+                      일자별 참여 현황
                     </h3>
+                    <p className="text-xs text-stone-500 mb-3">모든 반 합계</p>
                     <div className="divide-y divide-stone-100">
-                      {selectedClassDetail.daily.map((day) => (
+                      {dashboard.overallDaily.map((day) => (
                         <div
                           key={day.date}
                           className="py-2.5 flex items-center justify-between text-sm"
