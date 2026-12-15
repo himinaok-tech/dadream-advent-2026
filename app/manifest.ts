@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "2026 대림절 묵상집 - 다드림청소년부",
-    short_name: "대림절 묵상",
+    name: "대림절묵상 2026",
+    short_name: "대림절묵상 2026",
     description: "온천제일교회 다드림청소년부 2026 대림절 묵상집",
     lang: "ko",
     start_url: "/",

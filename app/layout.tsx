@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   description: "온천제일교회 다드림청소년부 2026 대림절 묵상집",
   appleWebApp: {
     capable: true,
-    title: "대림절 묵상",
+    title: "대림절묵상 2026",
     statusBarStyle: "default",
   },
 };
